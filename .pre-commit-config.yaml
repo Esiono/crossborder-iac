@@ -1,0 +1,20 @@
+repos:
+  - repo: https://github.com/antonbabenko/pre-commit-terraform
+    rev: v1.108.0
+    hooks:
+      - id: terraform_fmt
+      - id: terraform_validate
+      - id: terraform_tflint
+
+  # Runs the same script as the "policy-tests" CI job: compliant fixtures must
+  # pass and every noncompliant fixture must fail. Uses the conftest binary on
+  # your PATH; install the version pinned as CONFTEST_VERSION in
+  # .github/workflows/terraform-compliance.yml so local runs and CI agree.
+  - repo: local
+    hooks:
+      - id: policy-tests
+        name: OPA policy tests (fixtures)
+        entry: tests/run-policy-tests.sh
+        language: script
+        pass_filenames: false
+        files: ^(policies/|tests/|conftest\.toml$)

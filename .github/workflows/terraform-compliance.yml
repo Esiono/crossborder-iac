@@ -1,0 +1,212 @@
+# =============================================================================
+# .github/workflows/terraform-compliance.yml
+# Runs Terraform plan + OPA policy checks on every pull request.
+#
+# Enforcement model:
+#   - policy-tests: runs the OPA rules against fixture plans. Compliant
+#     fixtures must pass and every noncompliant fixture must fail. Needs no
+#     Azure credentials, so it also runs on pull requests from forks.
+#   - lint: terraform fmt/validate + tflint, fails fast before any plan
+#   - OPA via Conftest: evaluates the real plan of each environment
+#   - Checkov: general security checks on the Terraform code
+#
+# The rules are a company data-placement policy, not a legal requirement
+# (docs/legal-context.md). Azure Policy, which would catch changes made
+# outside Terraform, is planned and not built (ADR-002).
+#
+# Actions are pinned to commit SHAs (not tags) for supply-chain integrity —
+# the trailing comment records which release tag the SHA corresponds to.
+# =============================================================================
+
+name: Terraform Compliance
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'environments/**'
+      - 'modules/**'
+      - 'policies/**'
+      - 'tests/**'
+      - 'conftest.toml'
+      - '.github/workflows/**'
+
+# The one Conftest version used by every job in this workflow. Install the
+# same version locally so the pre-commit hook and CI agree.
+env:
+  CONFTEST_VERSION: "0.71.1"
+
+jobs:
+  policy-tests:
+    name: Policy tests — fixtures (no Azure credentials)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+
+      - name: Install Conftest
+        run: |
+          wget "https://github.com/open-policy-agent/conftest/releases/download/v${CONFTEST_VERSION}/conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz"
+          tar xzf "conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz" conftest
+          sudo mv conftest /usr/local/bin/
+          rm "conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz"
+
+      - name: Compliant fixtures must pass, noncompliant fixtures must fail
+        run: ./tests/run-policy-tests.sh
+
+  lint:
+    name: Lint — fmt, validate, tflint
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
+        with:
+          terraform_version: "1.9.8"
+
+      - name: Terraform Format Check
+        run: terraform fmt -check -recursive
+
+      - name: Terraform Validate
+        run: |
+          for env in environments/mx-central environments/us-east2; do
+            echo "Validating $env"
+            terraform -chdir="$env" init -backend=false -input=false
+            terraform -chdir="$env" validate
+          done
+
+      - name: Setup TFLint
+        uses: terraform-linters/setup-tflint@6e87008f9dd1fe3e34e66aca6c97b4a69f72a7f4 # v4
+        with:
+          tflint_version: v0.63.1
+
+      - name: Init TFLint
+        run: tflint --init
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Run TFLint
+        run: tflint --recursive
+
+  compliance-mx-central:
+    name: OPA Compliance — mx-central
+    runs-on: ubuntu-latest
+    needs: lint
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
+        with:
+          terraform_version: "1.9.8"
+
+      - name: Install Conftest
+        run: |
+          wget "https://github.com/open-policy-agent/conftest/releases/download/v${CONFTEST_VERSION}/conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz"
+          tar xzf "conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz" conftest
+          sudo mv conftest /usr/local/bin/
+          rm "conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz"
+
+      - name: Terraform Init — mx-central
+        working-directory: environments/mx-central
+        env:
+          ARM_CLIENT_ID: ${{ secrets.ARM_CLIENT_ID }}
+          ARM_CLIENT_SECRET: ${{ secrets.ARM_CLIENT_SECRET }}
+          ARM_SUBSCRIPTION_ID: ${{ secrets.ARM_SUBSCRIPTION_ID }}
+          ARM_TENANT_ID: ${{ secrets.ARM_TENANT_ID }}
+        run: terraform init
+
+      - name: Terraform Plan — mx-central
+        working-directory: environments/mx-central
+        env:
+          ARM_CLIENT_ID: ${{ secrets.ARM_CLIENT_ID }}
+          ARM_CLIENT_SECRET: ${{ secrets.ARM_CLIENT_SECRET }}
+          ARM_SUBSCRIPTION_ID: ${{ secrets.ARM_SUBSCRIPTION_ID }}
+          ARM_TENANT_ID: ${{ secrets.ARM_TENANT_ID }}
+        run: |
+          terraform plan -out=tfplan.binary
+          terraform show -json tfplan.binary > tfplan.json
+
+      - name: OPA Policy Check — mx-central
+        working-directory: environments/mx-central
+        run: |
+          conftest test tfplan.json \
+            --policy ../../policies/ \
+            --namespace crossborder.storage
+
+  compliance-us-east2:
+    name: OPA Compliance — us-east2
+    runs-on: ubuntu-latest
+    needs: lint
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
+        with:
+          terraform_version: "1.9.8"
+
+      - name: Install Conftest
+        run: |
+          wget "https://github.com/open-policy-agent/conftest/releases/download/v${CONFTEST_VERSION}/conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz"
+          tar xzf "conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz" conftest
+          sudo mv conftest /usr/local/bin/
+          rm "conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz"
+
+      - name: Terraform Init — us-east2
+        working-directory: environments/us-east2
+        env:
+          ARM_CLIENT_ID: ${{ secrets.ARM_CLIENT_ID }}
+          ARM_CLIENT_SECRET: ${{ secrets.ARM_CLIENT_SECRET }}
+          ARM_SUBSCRIPTION_ID: ${{ secrets.ARM_SUBSCRIPTION_ID }}
+          ARM_TENANT_ID: ${{ secrets.ARM_TENANT_ID }}
+        run: terraform init
+
+      - name: Terraform Plan — us-east2
+        working-directory: environments/us-east2
+        env:
+          ARM_CLIENT_ID: ${{ secrets.ARM_CLIENT_ID }}
+          ARM_CLIENT_SECRET: ${{ secrets.ARM_CLIENT_SECRET }}
+          ARM_SUBSCRIPTION_ID: ${{ secrets.ARM_SUBSCRIPTION_ID }}
+          ARM_TENANT_ID: ${{ secrets.ARM_TENANT_ID }}
+        run: |
+          terraform plan -out=tfplan.binary
+          terraform show -json tfplan.binary > tfplan.json
+
+      - name: OPA Policy Check — us-east2
+        working-directory: environments/us-east2
+        run: |
+          conftest test tfplan.json \
+            --policy ../../policies/ \
+            --namespace crossborder.storage
+
+  checkov-scan:
+    name: Checkov Static Analysis
+    runs-on: ubuntu-latest
+    needs: lint
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+
+      - name: Install Checkov
+        run: pip install checkov==3.3.2 # Pinned for reproducibility; update periodically
+
+      - name: Run Checkov
+        run: |
+          ARGS=(-d . --framework terraform --compact)
+          ARGS+=(--skip-check CKV_AZURE_33)    # Storage Queue service logging — Queue Storage isn't used in this reference implementation
+          ARGS+=(--skip-check CKV2_AZURE_1)    # Storage customer-managed key encryption — uses Microsoft-managed keys; CMK is out of scope for reference implementation
+          ARGS+=(--skip-check CKV_AZURE_206)   # Asks for geo-redundant replication; this project's own policy (XB-004) keeps every copy in one region
+          ARGS+=(--skip-check CKV2_AZURE_32)   # Private endpoint for Key Vault — out of scope for reference implementation
+          ARGS+=(--skip-check CKV2_AZURE_33)   # Private endpoint for Storage — out of scope for reference implementation
+          checkov "${ARGS[@]}"

@@ -1,0 +1,54 @@
+{
+  "format_version": "1.2",
+  "planned_values": {
+    "root_module": {
+      "resources": [
+        {
+          "address": "azurerm_resource_group.main",
+          "mode": "managed",
+          "type": "azurerm_resource_group",
+          "name": "main",
+          "values": {
+            "name": "rg-crossborder-us-east2",
+            "location": "eastus2",
+            "tags": {
+              "data_classification": "non-personal",
+              "environment": "us-east2",
+              "managed_by": "terraform"
+            }
+          }
+        }
+      ],
+      "child_modules": [
+        {
+          "address": "module.storage",
+          "resources": [
+            {
+              "address": "module.storage.azurerm_storage_account.main",
+              "mode": "managed",
+              "type": "azurerm_storage_account",
+              "name": "main",
+              "values": {
+                "name": "stcrossborderus001",
+                "resource_group_name": "rg-crossborder-us-east2",
+                "location": "eastus2",
+                "account_tier": "Standard",
+                "account_replication_type": "LRS",
+                "cross_tenant_replication_enabled": false,
+                "min_tls_version": "TLS1_2",
+                "public_network_access_enabled": false,
+                "shared_access_key_enabled": false,
+                "tags": {
+                  "data_classification": "internal",
+                  "environment": "us-east2",
+                  "managed_by": "terraform",
+                  "purpose": "application-data"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

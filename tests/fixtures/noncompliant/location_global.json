@@ -1,0 +1,50 @@
+{
+  "format_version": "1.2",
+  "planned_values": {
+    "root_module": {
+      "resources": [
+        {
+          "address": "azurerm_resource_group.main",
+          "mode": "managed",
+          "type": "azurerm_resource_group",
+          "name": "main",
+          "values": {
+            "name": "rg-crossborder-mx-central",
+            "location": "mexicocentral",
+            "tags": {
+              "data_classification": "personal",
+              "environment": "mx-central",
+              "managed_by": "terraform"
+            }
+          }
+        }
+      ],
+      "child_modules": [
+        {
+          "address": "module.observability",
+          "resources": [
+            {
+              "address": "module.observability.azurerm_log_analytics_workspace.main",
+              "mode": "managed",
+              "type": "azurerm_log_analytics_workspace",
+              "name": "main",
+              "values": {
+                "name": "law-crossborder-mx-central",
+                "resource_group_name": "rg-crossborder-mx-central",
+                "location": "global",
+                "sku": "PerGB2018",
+                "retention_in_days": 90,
+                "tags": {
+                  "data_classification": "non-personal",
+                  "environment": "mx-central",
+                  "managed_by": "terraform",
+                  "purpose": "compliance-logging"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

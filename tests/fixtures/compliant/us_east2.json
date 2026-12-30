@@ -1,0 +1,238 @@
+{
+  "format_version": "1.2",
+  "planned_values": {
+    "root_module": {
+      "resources": [
+        {
+          "address": "azurerm_resource_group.main",
+          "mode": "managed",
+          "type": "azurerm_resource_group",
+          "name": "main",
+          "values": {
+            "name": "rg-crossborder-us-east2",
+            "location": "eastus2",
+            "tags": {
+              "data_classification": "non-personal",
+              "environment": "us-east2",
+              "managed_by": "terraform"
+            }
+          }
+        }
+      ],
+      "child_modules": [
+        {
+          "address": "module.keyvault",
+          "resources": [
+            {
+              "address": "module.keyvault.azurerm_key_vault.main",
+              "mode": "managed",
+              "type": "azurerm_key_vault",
+              "name": "main",
+              "values": {
+                "name": "kv-crossborder-us-001",
+                "resource_group_name": "rg-crossborder-us-east2",
+                "location": "eastus2",
+                "sku_name": "standard",
+                "purge_protection_enabled": true,
+                "public_network_access_enabled": false,
+                "soft_delete_retention_days": 90,
+                "tags": {
+                  "data_classification": "non-personal",
+                  "environment": "us-east2",
+                  "managed_by": "terraform",
+                  "purpose": "encryption-keys"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "address": "module.network",
+          "resources": [
+            {
+              "address": "module.network.azurerm_virtual_network.main",
+              "mode": "managed",
+              "type": "azurerm_virtual_network",
+              "name": "main",
+              "values": {
+                "name": "vnet-crossborder-us-east2",
+                "resource_group_name": "rg-crossborder-us-east2",
+                "location": "eastus2",
+                "address_space": [
+                  "10.1.0.0/16"
+                ],
+                "tags": {
+                  "environment": "us-east2",
+                  "managed_by": "terraform",
+                  "purpose": "application-network"
+                }
+              }
+            },
+            {
+              "address": "module.network.azurerm_subnet.main[\"snet-app\"]",
+              "mode": "managed",
+              "type": "azurerm_subnet",
+              "name": "main",
+              "index": "snet-app",
+              "values": {
+                "name": "snet-app",
+                "resource_group_name": "rg-crossborder-us-east2",
+                "virtual_network_name": "vnet-crossborder-us-east2",
+                "address_prefixes": [
+                  "10.1.1.0/24"
+                ]
+              }
+            },
+            {
+              "address": "module.network.azurerm_subnet.main[\"snet-data\"]",
+              "mode": "managed",
+              "type": "azurerm_subnet",
+              "name": "main",
+              "index": "snet-data",
+              "values": {
+                "name": "snet-data",
+                "resource_group_name": "rg-crossborder-us-east2",
+                "virtual_network_name": "vnet-crossborder-us-east2",
+                "address_prefixes": [
+                  "10.1.2.0/24"
+                ]
+              }
+            },
+            {
+              "address": "module.network.azurerm_network_security_group.main[\"snet-app\"]",
+              "mode": "managed",
+              "type": "azurerm_network_security_group",
+              "name": "main",
+              "index": "snet-app",
+              "values": {
+                "name": "nsg-snet-app",
+                "resource_group_name": "rg-crossborder-us-east2",
+                "location": "eastus2",
+                "tags": {
+                  "environment": "us-east2",
+                  "managed_by": "terraform",
+                  "purpose": "application-network"
+                }
+              }
+            },
+            {
+              "address": "module.network.azurerm_network_security_group.main[\"snet-data\"]",
+              "mode": "managed",
+              "type": "azurerm_network_security_group",
+              "name": "main",
+              "index": "snet-data",
+              "values": {
+                "name": "nsg-snet-data",
+                "resource_group_name": "rg-crossborder-us-east2",
+                "location": "eastus2",
+                "tags": {
+                  "environment": "us-east2",
+                  "managed_by": "terraform",
+                  "purpose": "application-network"
+                }
+              }
+            },
+            {
+              "address": "module.network.azurerm_subnet_network_security_group_association.main[\"snet-app\"]",
+              "mode": "managed",
+              "type": "azurerm_subnet_network_security_group_association",
+              "name": "main",
+              "index": "snet-app",
+              "values": {}
+            },
+            {
+              "address": "module.network.azurerm_subnet_network_security_group_association.main[\"snet-data\"]",
+              "mode": "managed",
+              "type": "azurerm_subnet_network_security_group_association",
+              "name": "main",
+              "index": "snet-data",
+              "values": {}
+            }
+          ]
+        },
+        {
+          "address": "module.observability",
+          "resources": [
+            {
+              "address": "module.observability.azurerm_log_analytics_workspace.main",
+              "mode": "managed",
+              "type": "azurerm_log_analytics_workspace",
+              "name": "main",
+              "values": {
+                "name": "law-crossborder-us-east2",
+                "resource_group_name": "rg-crossborder-us-east2",
+                "location": "eastus2",
+                "sku": "PerGB2018",
+                "retention_in_days": 90,
+                "tags": {
+                  "data_classification": "non-personal",
+                  "environment": "us-east2",
+                  "managed_by": "terraform",
+                  "purpose": "compliance-logging"
+                }
+              }
+            },
+            {
+              "address": "module.observability.azurerm_monitor_diagnostic_setting.main[\"keyvault\"]",
+              "mode": "managed",
+              "type": "azurerm_monitor_diagnostic_setting",
+              "name": "main",
+              "index": "keyvault",
+              "values": {
+                "name": "diag-keyvault-to-law-crossborder-us-east2"
+              }
+            },
+            {
+              "address": "module.observability.azurerm_monitor_diagnostic_setting.main[\"storage\"]",
+              "mode": "managed",
+              "type": "azurerm_monitor_diagnostic_setting",
+              "name": "main",
+              "index": "storage",
+              "values": {
+                "name": "diag-storage-to-law-crossborder-us-east2"
+              }
+            },
+            {
+              "address": "module.observability.azurerm_monitor_diagnostic_setting.main[\"vnet\"]",
+              "mode": "managed",
+              "type": "azurerm_monitor_diagnostic_setting",
+              "name": "main",
+              "index": "vnet",
+              "values": {
+                "name": "diag-vnet-to-law-crossborder-us-east2"
+              }
+            }
+          ]
+        },
+        {
+          "address": "module.storage",
+          "resources": [
+            {
+              "address": "module.storage.azurerm_storage_account.main",
+              "mode": "managed",
+              "type": "azurerm_storage_account",
+              "name": "main",
+              "values": {
+                "name": "stcrossborderus001",
+                "resource_group_name": "rg-crossborder-us-east2",
+                "location": "eastus2",
+                "account_tier": "Standard",
+                "account_replication_type": "LRS",
+                "cross_tenant_replication_enabled": false,
+                "min_tls_version": "TLS1_2",
+                "public_network_access_enabled": false,
+                "shared_access_key_enabled": false,
+                "tags": {
+                  "data_classification": "non-personal",
+                  "environment": "us-east2",
+                  "managed_by": "terraform",
+                  "purpose": "application-data"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

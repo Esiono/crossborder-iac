@@ -1,0 +1,50 @@
+{
+  "format_version": "1.2",
+  "planned_values": {
+    "root_module": {
+      "resources": [
+        {
+          "address": "azurerm_resource_group.main",
+          "mode": "managed",
+          "type": "azurerm_resource_group",
+          "name": "main",
+          "values": {
+            "name": "rg-crossborder-mx-central",
+            "location": "mexicocentral",
+            "tags": {
+              "data_classification": "personal",
+              "environment": "mx-central",
+              "managed_by": "terraform"
+            }
+          }
+        }
+      ],
+      "child_modules": [
+        {
+          "address": "module.network",
+          "resources": [
+            {
+              "address": "module.network.azurerm_virtual_network.main",
+              "mode": "managed",
+              "type": "azurerm_virtual_network",
+              "name": "main",
+              "values": {
+                "name": "vnet-crossborder-mx-central",
+                "resource_group_name": "rg-crossborder-mx-central",
+                "location": "westeurope",
+                "address_space": [
+                  "10.0.0.0/16"
+                ],
+                "tags": {
+                  "environment": "mx-central",
+                  "managed_by": "terraform",
+                  "purpose": "application-network"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

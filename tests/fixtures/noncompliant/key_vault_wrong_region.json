@@ -1,0 +1,52 @@
+{
+  "format_version": "1.2",
+  "planned_values": {
+    "root_module": {
+      "resources": [
+        {
+          "address": "azurerm_resource_group.main",
+          "mode": "managed",
+          "type": "azurerm_resource_group",
+          "name": "main",
+          "values": {
+            "name": "rg-crossborder-mx-central",
+            "location": "mexicocentral",
+            "tags": {
+              "data_classification": "personal",
+              "environment": "mx-central",
+              "managed_by": "terraform"
+            }
+          }
+        }
+      ],
+      "child_modules": [
+        {
+          "address": "module.keyvault",
+          "resources": [
+            {
+              "address": "module.keyvault.azurerm_key_vault.main",
+              "mode": "managed",
+              "type": "azurerm_key_vault",
+              "name": "main",
+              "values": {
+                "name": "kv-crossborder-mx-001",
+                "resource_group_name": "rg-crossborder-mx-central",
+                "location": "westeurope",
+                "sku_name": "standard",
+                "purge_protection_enabled": true,
+                "public_network_access_enabled": false,
+                "soft_delete_retention_days": 90,
+                "tags": {
+                  "data_classification": "non-personal",
+                  "environment": "mx-central",
+                  "managed_by": "terraform",
+                  "purpose": "encryption-keys"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
