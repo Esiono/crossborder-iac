@@ -51,13 +51,14 @@ it creates.
 
 ## Migration Path
 
-CI already signs in to Azure with a service principal to run
-`terraform plan`. Whether the blob backend works with that service principal
-has not been tested. To move to the Azure Blob backend:
+CI signs in to Azure as a service principal to run `terraform plan`. It uses
+OIDC, so no client secret is stored, and the service principal has only the
+Reader role. Whether the blob backend works with that service principal has
+not been tested. To move to the Azure Blob backend:
 
 1. Create the backend storage with `scripts/bootstrap-state-backend.sh`
 2. Assign the `Storage Blob Data Contributor` role on it to the service
    principal
-3. Add a `backend.tf` that uses the `azurerm` backend, with the service
-   principal's credentials in environment variables
+3. Add a `backend.tf` that uses the `azurerm` backend, signing in with OIDC
+   and Microsoft Entra ID (`use_oidc`, `use_azuread_auth`)
 4. Run `terraform init -migrate-state`

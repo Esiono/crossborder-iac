@@ -10,6 +10,9 @@
 #   - OPA via Conftest: evaluates the real plan of each environment
 #   - Checkov: general security checks on the Terraform code
 #
+# The two compliance jobs sign in to Azure with OIDC, so no client secret is
+# stored. The identity has only the Reader role.
+#
 # The rules are a company data-placement policy, not a legal requirement
 # (docs/legal-context.md). Azure Policy, which would catch changes made
 # outside Terraform, is planned and not built (ADR-002).
@@ -31,6 +34,10 @@ on:
       - 'tests/**'
       - 'conftest.toml'
       - '.github/workflows/**'
+
+# Only the two compliance jobs add id-token: write, to sign in to Azure.
+permissions:
+  contents: read
 
 # The one Conftest version used by every job in this workflow. Install the
 # same version locally so the pre-commit hook and CI agree.
@@ -97,6 +104,16 @@ jobs:
     name: OPA Compliance — mx-central
     runs-on: ubuntu-latest
     needs: lint
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      ARM_USE_OIDC: "true"
+      ARM_CLIENT_ID: ${{ secrets.ARM_CLIENT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ secrets.ARM_SUBSCRIPTION_ID }}
+      ARM_TENANT_ID: ${{ secrets.ARM_TENANT_ID }}
+      # Reader cannot register resource providers, and azurerm 4.x tries to by default.
+      ARM_RESOURCE_PROVIDER_REGISTRATIONS: "none"
 
     steps:
       - name: Checkout code
@@ -116,20 +133,10 @@ jobs:
 
       - name: Terraform Init — mx-central
         working-directory: environments/mx-central
-        env:
-          ARM_CLIENT_ID: ${{ secrets.ARM_CLIENT_ID }}
-          ARM_CLIENT_SECRET: ${{ secrets.ARM_CLIENT_SECRET }}
-          ARM_SUBSCRIPTION_ID: ${{ secrets.ARM_SUBSCRIPTION_ID }}
-          ARM_TENANT_ID: ${{ secrets.ARM_TENANT_ID }}
         run: terraform init
 
       - name: Terraform Plan — mx-central
         working-directory: environments/mx-central
-        env:
-          ARM_CLIENT_ID: ${{ secrets.ARM_CLIENT_ID }}
-          ARM_CLIENT_SECRET: ${{ secrets.ARM_CLIENT_SECRET }}
-          ARM_SUBSCRIPTION_ID: ${{ secrets.ARM_SUBSCRIPTION_ID }}
-          ARM_TENANT_ID: ${{ secrets.ARM_TENANT_ID }}
         run: |
           terraform plan -out=tfplan.binary
           terraform show -json tfplan.binary > tfplan.json
@@ -145,6 +152,16 @@ jobs:
     name: OPA Compliance — us-east2
     runs-on: ubuntu-latest
     needs: lint
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      ARM_USE_OIDC: "true"
+      ARM_CLIENT_ID: ${{ secrets.ARM_CLIENT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ secrets.ARM_SUBSCRIPTION_ID }}
+      ARM_TENANT_ID: ${{ secrets.ARM_TENANT_ID }}
+      # Reader cannot register resource providers, and azurerm 4.x tries to by default.
+      ARM_RESOURCE_PROVIDER_REGISTRATIONS: "none"
 
     steps:
       - name: Checkout code
@@ -164,20 +181,10 @@ jobs:
 
       - name: Terraform Init — us-east2
         working-directory: environments/us-east2
-        env:
-          ARM_CLIENT_ID: ${{ secrets.ARM_CLIENT_ID }}
-          ARM_CLIENT_SECRET: ${{ secrets.ARM_CLIENT_SECRET }}
-          ARM_SUBSCRIPTION_ID: ${{ secrets.ARM_SUBSCRIPTION_ID }}
-          ARM_TENANT_ID: ${{ secrets.ARM_TENANT_ID }}
         run: terraform init
 
       - name: Terraform Plan — us-east2
         working-directory: environments/us-east2
-        env:
-          ARM_CLIENT_ID: ${{ secrets.ARM_CLIENT_ID }}
-          ARM_CLIENT_SECRET: ${{ secrets.ARM_CLIENT_SECRET }}
-          ARM_SUBSCRIPTION_ID: ${{ secrets.ARM_SUBSCRIPTION_ID }}
-          ARM_TENANT_ID: ${{ secrets.ARM_TENANT_ID }}
         run: |
           terraform plan -out=tfplan.binary
           terraform show -json tfplan.binary > tfplan.json
