@@ -138,7 +138,9 @@ jobs:
       - name: Terraform Plan — mx-central
         working-directory: environments/mx-central
         run: |
-          terraform plan -out=tfplan.binary
+          # The plan's progress lines contain the Azure IDs, so print only the result.
+          terraform plan -out=tfplan.binary > /dev/null
+          terraform show tfplan.binary
           terraform show -json tfplan.binary > tfplan.json
 
       - name: OPA Policy Check — mx-central
@@ -186,7 +188,9 @@ jobs:
       - name: Terraform Plan — us-east2
         working-directory: environments/us-east2
         run: |
-          terraform plan -out=tfplan.binary
+          # The plan's progress lines contain the Azure IDs, so print only the result.
+          terraform plan -out=tfplan.binary > /dev/null
+          terraform show tfplan.binary
           terraform show -json tfplan.binary > tfplan.json
 
       - name: OPA Policy Check — us-east2
